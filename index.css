@@ -126,6 +126,37 @@ button{
     width: 48px;
 }
 
+.fa-trash {
+    font-size: 11px;
+}
+
+/* reply input */
+
+.reply-input-area {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 10px 0 0 0;
+    padding-top: 10px;
+    border-top: 1px solid lightgray;
+}
+
+.reply-input-wrapper {
+    flex: 1;
+}
+
+.reply-input-wrapper textarea {
+    font-size: 14px;
+    height: 40px;
+    margin-bottom: 8px;
+}
+
+.reply-input-wrapper button {
+    width: auto;
+    padding: 6px 16px;
+    font-size: 14px;
+}
+
 /* utility */
 .hidden{
     display: none;
