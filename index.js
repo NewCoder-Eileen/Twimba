@@ -1,15 +1,15 @@
-import { tweetsData } from './data.js'
+import { tweetsData as defaultTweetsData } from './data.js'
 import { v4 as uuidv4 } from 'https://jspm.dev/uuid';
 
-/*
-Challenge:
-3. We could improve index.js by moving one line
-   of code to a better position. Find it and move it!
-*/
+let tweetsData = JSON.parse(localStorage.getItem('tweetsData')) || defaultTweetsData
+
+function saveToLocalStorage() {
+    localStorage.setItem('tweetsData', JSON.stringify(tweetsData))
+}
 
 document.addEventListener('click', function(e){
     if(e.target.dataset.like){
-       handleLikeClick(e.target.dataset.like) 
+        handleLikeClick(e.target.dataset.like)
     }
     else if(e.target.dataset.retweet){
         handleRetweetClick(e.target.dataset.retweet)
@@ -17,12 +17,21 @@ document.addEventListener('click', function(e){
     else if(e.target.dataset.reply){
         handleReplyClick(e.target.dataset.reply)
     }
+    else if(e.target.dataset.replySubmit){
+        handleReplySubmit(e.target.dataset.replySubmit)
+    }
+    else if(e.target.dataset.delete){
+        handleDeleteClick(e.target.dataset.delete)
+    }
+    else if(e.target.dataset.deleteReply){
+        handleDeleteReplyClick(e.target.dataset.deleteReply)
+    }
     else if(e.target.id === 'tweet-btn'){
         handleTweetBtnClick()
     }
 })
- 
-function handleLikeClick(tweetId){ 
+
+function handleLikeClick(tweetId){
     const targetTweetObj = tweetsData.filter(function(tweet){
         return tweet.uuid === tweetId
     })[0]
@@ -31,9 +40,10 @@ function handleLikeClick(tweetId){
         targetTweetObj.likes--
     }
     else{
-        targetTweetObj.likes++ 
+        targetTweetObj.likes++
     }
     targetTweetObj.isLiked = !targetTweetObj.isLiked
+    saveToLocalStorage()
     render()
 }
 
@@ -41,7 +51,7 @@ function handleRetweetClick(tweetId){
     const targetTweetObj = tweetsData.filter(function(tweet){
         return tweet.uuid === tweetId
     })[0]
-    
+
     if(targetTweetObj.isRetweeted){
         targetTweetObj.retweets--
     }
@@ -49,21 +59,50 @@ function handleRetweetClick(tweetId){
         targetTweetObj.retweets++
     }
     targetTweetObj.isRetweeted = !targetTweetObj.isRetweeted
-    render() 
+    saveToLocalStorage()
+    render()
 }
 
-function handleReplyClick(replyId){
-    document.getElementById(`replies-${replyId}`).classList.toggle('hidden')
+
+function handleReplySubmit(tweetId){
+    const replyInput = document.getElementById(`reply-input-${tweetId}`)
+    if(replyInput.value){
+        const targetTweetObj = tweetsData.filter(function(tweet){
+            return tweet.uuid === tweetId
+        })[0]
+        targetTweetObj.replies.unshift({
+            handle: `@Scrimba`,
+            profilePic: `images/scrimbalogo.png`,
+            tweetText: replyInput.value
+        })
+        saveToLocalStorage()
+        render()
+        document.getElementById(`replies-${tweetId}`).classList.remove('hidden')
+    }
+}
+
+function handleDeleteClick(tweetId){
+    tweetsData = tweetsData.filter(function(tweet){
+        return tweet.uuid !== tweetId
+    })
+    saveToLocalStorage()
+    render()
+}
+
+function handleDeleteReplyClick(replyInfo){
+    const [tweetId, replyIndex] = replyInfo.split('|')
+    const targetTweetObj = tweetsData.filter(function(tweet){
+        return tweet.uuid === tweetId
+    })[0]
+    targetTweetObj.replies.splice(Number(replyIndex), 1)
+    saveToLocalStorage()
+    render()
+    document.getElementById(`replies-${tweetId}`).classList.remove('hidden')
 }
 
 function handleTweetBtnClick(){
     const tweetInput = document.getElementById('tweet-input')
 
-/*
-Challenge:
-1. No empty tweets!
-2. Clear the textarea after tweeting!
-*/
     if(tweetInput.value){
         tweetsData.unshift({
             handle: `@Scrimba`,
@@ -76,39 +115,42 @@ Challenge:
             isRetweeted: false,
             uuid: uuidv4()
         })
-    render()
-    tweetInput.value = ''
+        saveToLocalStorage()
+        render()
+        tweetInput.value = ''
     }
-
 }
 
 function getFeedHtml(){
     let feedHtml = ``
-    
+
     tweetsData.forEach(function(tweet){
-        
+
         let likeIconClass = ''
-        
+
         if (tweet.isLiked){
             likeIconClass = 'liked'
         }
-        
+
         let retweetIconClass = ''
-        
+
         if (tweet.isRetweeted){
             retweetIconClass = 'retweeted'
         }
-        
+
         let repliesHtml = ''
-        
+
         if(tweet.replies.length > 0){
-            tweet.replies.forEach(function(reply){
+            tweet.replies.forEach(function(reply, index){
+                const deleteReplyBtn = reply.handle === '@Scrimba'
+                    ? `<i class="fa-solid fa-trash" data-delete-reply="${tweet.uuid}|${index}"></i>`
+                    : ''
                 repliesHtml+=`
 <div class="tweet-reply">
     <div class="tweet-inner">
         <img src="${reply.profilePic}" class="profile-pic">
             <div>
-                <p class="handle">${reply.handle}</p>
+                <p class="handle">${reply.handle} ${deleteReplyBtn}</p>
                 <p class="tweet-text">${reply.tweetText}</p>
             </div>
         </div>
@@ -116,8 +158,7 @@ function getFeedHtml(){
 `
             })
         }
-        
-          
+
         feedHtml += `
 <div class="tweet">
     <div class="tweet-inner">
@@ -144,16 +185,29 @@ function getFeedHtml(){
                     ></i>
                     ${tweet.retweets}
                 </span>
-            </div>   
-        </div>            
+                ${tweet.handle === '@Scrimba' ? `
+                <span class="tweet-detail">
+                    <i class="fa-solid fa-trash"
+                    data-delete="${tweet.uuid}"
+                    ></i>
+                </span>` : ''}
+            </div>
+        </div>
     </div>
     <div class="hidden" id="replies-${tweet.uuid}">
         ${repliesHtml}
-    </div>   
+        <div class="reply-input-area">
+            <img src="images/scrimbalogo.png" class="profile-pic">
+            <div class="reply-input-wrapper">
+                <textarea placeholder="Tweet your reply" id="reply-input-${tweet.uuid}"></textarea>
+                <button data-reply-submit="${tweet.uuid}">Reply</button>
+            </div>
+        </div>
+    </div>
 </div>
 `
-   })
-   return feedHtml 
+    })
+    return feedHtml
 }
 
 function render(){
@@ -161,4 +215,3 @@ function render(){
 }
 
 render()
-
